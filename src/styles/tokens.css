@@ -1,0 +1,195 @@
+/* ==========================================================================
+   The JoRa Ultimate Guide — Google Material 3 (GM3) Design Tokens
+   Palette: Warm Terracotta & Rose (Light + Dark HCT Tonal Schemes)
+   ========================================================================== */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* Brand & Accent Roles */
+  --md-sys-color-primary: #9C413C;
+  --md-sys-color-on-primary: #FFFFFF;
+  --md-sys-color-primary-container: #FFDAD6;
+  --md-sys-color-on-primary-container: #410004;
+
+  --md-sys-color-secondary: #775653;
+  --md-sys-color-on-secondary: #FFFFFF;
+  --md-sys-color-secondary-container: #FFE0DC;
+  --md-sys-color-on-secondary-container: #2C1513;
+
+  --md-sys-color-tertiary: #755A2F;
+  --md-sys-color-on-tertiary: #FFFFFF;
+  --md-sys-color-tertiary-container: #FFDEA7;
+  --md-sys-color-on-tertiary-container: #271900;
+
+  --md-sys-color-error: #BA1A1A;
+  --md-sys-color-on-error: #FFFFFF;
+  --md-sys-color-error-container: #FFDAD6;
+  --md-sys-color-on-error-container: #410002;
+
+  /* Surface Roles (Warm Porcelain Cream) */
+  --md-sys-color-background: #FFF8F7;
+  --md-sys-color-on-background: #231918;
+  --md-sys-color-surface: #FFF8F7;
+  --md-sys-color-on-surface: #231918;
+  --md-sys-color-surface-variant: #F5DDDA;
+  --md-sys-color-on-surface-variant: #534341;
+
+  --md-sys-color-surface-container-lowest: #FFFFFF;
+  --md-sys-color-surface-container-low: #FFF1EF;
+  --md-sys-color-surface-container: #FCEAE7;
+  --md-sys-color-surface-container-high: #F6E4E1;
+  --md-sys-color-surface-container-highest: #F0DEDC;
+
+  --md-sys-color-outline: #857371;
+  --md-sys-color-outline-variant: #D8C2BF;
+  --md-sys-color-inverse-surface: #392E2C;
+  --md-sys-color-inverse-on-surface: #FFEDEA;
+  --md-sys-color-inverse-primary: #FFB4AC;
+  --md-sys-color-scrim: #000000;
+  --md-sys-color-shadow: #231918;
+
+  /* Semantic Accents (Harmonized with Terracotta) */
+  --jora-star-filled: #C88A2B;
+  --jora-star-empty: #D8C2BF;
+  --jora-heart: #C63B4D;
+  --jora-success-bg: #E1F3E6;
+  --jora-success-fg: #1E5A34;
+  --jora-warn-bg: #FDF0D5;
+  --jora-warn-fg: #6E4B0A;
+  --jora-pass-bg: #F3E5E3;
+  --jora-pass-fg: #6B4D4A;
+
+  /* Elevation Shadows */
+  --md-sys-elevation-1: 0 1px 2px rgba(35, 25, 24, 0.08), 0 1px 3px 1px rgba(35, 25, 24, 0.05);
+  --md-sys-elevation-2: 0 2px 6px 2px rgba(35, 25, 24, 0.08), 0 1px 2px rgba(35, 25, 24, 0.08);
+  --md-sys-elevation-3: 0 4px 12px 3px rgba(35, 25, 24, 0.1), 0 1px 3px rgba(35, 25, 24, 0.08);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Brand & Accent Roles (Dark Mode) */
+  --md-sys-color-primary: #FFB4AC;
+  --md-sys-color-on-primary: #5F1413;
+  --md-sys-color-primary-container: #7E2A27;
+  --md-sys-color-on-primary-container: #FFDAD6;
+
+  --md-sys-color-secondary: #E7BDB8;
+  --md-sys-color-on-secondary: #442927;
+  --md-sys-color-secondary-container: #5D3F3C;
+  --md-sys-color-on-secondary-container: #FFDAD6;
+
+  --md-sys-color-tertiary: #E5C18D;
+  --md-sys-color-on-tertiary: #422C05;
+  --md-sys-color-tertiary-container: #5B431A;
+  --md-sys-color-on-tertiary-container: #FFDEA7;
+
+  --md-sys-color-error: #FFB4AB;
+  --md-sys-color-on-error: #690005;
+  --md-sys-color-error-container: #93000A;
+  --md-sys-color-on-error-container: #FFDAD6;
+
+  /* Surface Roles (Deep Warm Espresso) */
+  --md-sys-color-background: #1A1110;
+  --md-sys-color-on-background: #F1DFDD;
+  --md-sys-color-surface: #1A1110;
+  --md-sys-color-on-surface: #F1DFDD;
+  --md-sys-color-surface-variant: #534341;
+  --md-sys-color-on-surface-variant: #D8C2BF;
+
+  --md-sys-color-surface-container-lowest: #140C0B;
+  --md-sys-color-surface-container-low: #231918;
+  --md-sys-color-surface-container: #281D1C;
+  --md-sys-color-surface-container-high: #332726;
+  --md-sys-color-surface-container-highest: #3E3230;
+
+  --md-sys-color-outline: #A08C8A;
+  --md-sys-color-outline-variant: #534341;
+  --md-sys-color-inverse-surface: #F1DFDD;
+  --md-sys-color-inverse-on-surface: #392E2C;
+  --md-sys-color-inverse-primary: #9C413C;
+  --md-sys-color-scrim: #000000;
+  --md-sys-color-shadow: #000000;
+
+  /* Semantic Accents (Dark) */
+  --jora-star-filled: #F0BE68;
+  --jora-star-empty: #5B4B49;
+  --jora-heart: #FF7B89;
+  --jora-success-bg: #1F3B29;
+  --jora-success-fg: #A8E0B9;
+  --jora-warn-bg: #453516;
+  --jora-warn-fg: #F7D488;
+  --jora-pass-bg: #3A2C2A;
+  --jora-pass-fg: #D1B8B5;
+
+  --md-sys-elevation-1: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --md-sys-elevation-2: 0 3px 8px rgba(0, 0, 0, 0.45);
+  --md-sys-elevation-3: 0 6px 16px rgba(0, 0, 0, 0.55);
+}
+
+/* ==========================================================================
+   Typography, Shape, Motion & @material/web Component Tokens
+   ========================================================================== */
+
+:root {
+  --md-ref-typeface-brand: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --md-ref-typeface-plain: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --jora-font-editorial: 'Fraunces', Georgia, serif;
+  --md-icon-font: 'Material Symbols Rounded';
+
+  --md-sys-shape-corner-small: 8px;
+  --md-sys-shape-corner-medium: 14px;
+  --md-sys-shape-corner-large: 20px;
+  --md-sys-shape-corner-extra-large: 28px;
+  --md-sys-shape-corner-full: 9999px;
+
+  --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-duration-short: 180ms;
+  --md-sys-motion-duration-medium: 300ms;
+
+  /* @material/web Harmonized Component Overrides */
+  --md-filled-button-container-shape: 9999px;
+  --md-filled-tonal-button-container-shape: 9999px;
+  --md-outlined-button-container-shape: 9999px;
+  --md-text-button-container-shape: 9999px;
+
+  --md-filter-chip-container-shape: 9999px;
+  --md-assist-chip-container-shape: 9999px;
+  --md-filter-chip-selected-container-color: var(--md-sys-color-primary-container);
+  --md-filter-chip-selected-label-text-color: var(--md-sys-color-on-primary-container);
+  --md-filter-chip-selected-leading-icon-color: var(--md-sys-color-on-primary-container);
+  --md-filter-chip-outline-color: var(--md-sys-color-outline-variant);
+
+  --md-outlined-text-field-container-shape: 14px;
+  --md-outlined-select-text-field-container-shape: 14px;
+  --md-dialog-container-color: var(--md-sys-color-surface-container-lowest);
+  --md-dialog-container-shape: 28px;
+  --md-dialog-headline-font: var(--jora-font-editorial);
+
+  --md-primary-tab-container-color: transparent;
+  --md-secondary-tab-container-color: transparent;
+  --md-fab-container-color: var(--md-sys-color-primary-container);
+  --md-fab-icon-color: var(--md-sys-color-on-primary-container);
+  --md-fab-label-text-color: var(--md-sys-color-on-primary-container);
+
+  --md-menu-container-color: var(--md-sys-color-surface-container-lowest);
+  --md-menu-container-shape: 16px;
+}
+
+/* Material Symbols Rounded Defaults */
+.material-symbols-rounded,
+md-icon {
+  font-family: 'Material Symbols Rounded';
+  font-weight: 400;
+  font-style: normal;
+  font-variation-settings: 'FILL' 0, 'wght' 450, 'GRAD' 0, 'opsz' 24;
+  user-select: none;
+  line-height: 1;
+}
+
+.icon-filled {
+  font-variation-settings: 'FILL' 1, 'wght' 450, 'GRAD' 0, 'opsz' 24;
+}
