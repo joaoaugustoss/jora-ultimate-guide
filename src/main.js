@@ -1523,32 +1523,34 @@ function openFoodEditor(existing = null, { promotingToVisited = false } = {}) {
       ></md-outlined-text-field>
 
       <md-outlined-text-field
-        id="field-food-google-rating"
-        label="Nota Google Maps (0–5)"
-        type="number"
-        step="0.1"
-        min="0"
-        max="5"
-        value="${item.googleRating ? String(item.googleRating) : ''}"
-        placeholder="Ex: 4.7"
-      ></md-outlined-text-field>
-    </div>
-
-    <div class="form-row-2">
-      <md-outlined-text-field
-        id="field-food-google-reviews"
-        label="Qtd. avaliações Google"
-        value="${escapeHtml(item.googleReviews || '')}"
-        placeholder="Ex: 1,2 mil"
-      ></md-outlined-text-field>
-
-      <md-outlined-text-field
         id="field-food-tags"
         label="Tags (separadas por vírgula)"
         value="${escapeHtml(item.tags)}"
         placeholder="Ex: Romântico, Fondue"
       ></md-outlined-text-field>
     </div>
+
+    ${
+      formatGoogleRating(item.googleRating) || item.googleReviews
+        ? `
+          <div class="gmaps-score-row" aria-label="Avaliação somente leitura do Google Maps">
+            <span class="gmaps-score-left">
+              <span class="material-symbols-rounded" aria-hidden="true">${formatGoogleRating(item.googleRating) ? 'star' : 'new_releases'}</span>
+              ${
+                formatGoogleRating(item.googleRating)
+                  ? `Google Maps ${formatGoogleRating(item.googleRating)}`
+                  : escapeHtml(item.googleReviews)
+              }
+            </span>
+            ${
+              formatGoogleRating(item.googleRating) && item.googleReviews
+                ? `<span class="gmaps-reviews-count">${escapeHtml(item.googleReviews)} avaliações · somente leitura</span>`
+                : `<span class="gmaps-reviews-count">Somente leitura</span>`
+            }
+          </div>
+        `
+        : ''
+    }
 
     <div class="switch-row">
       <div class="switch-row-label">
@@ -1619,8 +1621,6 @@ function openFoodEditor(existing = null, { promotingToVisited = false } = {}) {
     }
 
     const duoEnabled = Boolean(document.getElementById('field-food-duo').selected);
-    const rawGoogleRating = Number(document.getElementById('field-food-google-rating').value);
-    const googleRating = Number.isFinite(rawGoogleRating) && rawGoogleRating > 0 ? Math.min(5, rawGoogleRating) : 0;
 
     const payload = {
       id: isEdit ? item.id : generateId('fp'),
@@ -1634,8 +1634,8 @@ function openFoodEditor(existing = null, { promotingToVisited = false } = {}) {
       wouldReturn: currentStatus === 'visited' ? currentReturn : '',
       neighborhood: document.getElementById('field-food-neighborhood').value.trim(),
       priceRange: document.getElementById('field-food-price').value || '',
-      googleRating,
-      googleReviews: document.getElementById('field-food-google-reviews').value.trim(),
+      googleRating: Number(item.googleRating) || 0,
+      googleReviews: item.googleReviews || '',
       duoGourmet: duoEnabled,
       duoGourmetSchedule: duoEnabled ? document.getElementById('field-food-duo-schedule').value.trim() : '',
       duoGourmetUrl: duoEnabled ? document.getElementById('field-food-duo-url').value.trim() : '',
