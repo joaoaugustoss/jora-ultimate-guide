@@ -9,7 +9,6 @@ import {
   GIFT_PRIORITIES,
   GIFT_RECIPIENTS,
   GOOGLE_SHEET_URL,
-  MOVIE_PLATFORMS,
   MOVIE_TYPES,
 } from './data/seedData.js';
 
@@ -23,6 +22,7 @@ import {
   pushDeleteToSheet,
   pushFullSyncToSheet,
   pushUpsertToSheet,
+  refreshMoviePlatformsInSheet,
   resetToSeedData,
   saveConfig,
   saveLocalData,
@@ -217,7 +217,7 @@ async function syncFromCloud({ silent = false } = {}) {
   }
 }
 
-async function persistUpsert(collection, item) {
+async function persistUpsert(collection, item, options = {}) {
   const list = state.data[collection];
   const idx = list.findIndex((x) => x.id === item.id);
   const enriched = { ...item, updatedAt: new Date().toISOString() };
@@ -232,15 +232,35 @@ async function persistUpsert(collection, item) {
   if (state.config.appsScriptUrl) {
     setSyncStatus('syncing');
     try {
-      await pushUpsertToSheet(state.config.appsScriptUrl, collection, enriched);
+      const res = await pushUpsertToSheet(state.config.appsScriptUrl, collection, enriched, options);
+      let finalItem = enriched;
+      if (res && res.item && res.item.id) {
+        finalItem = { ...enriched, ...res.item };
+        const freshList = state.data[collection];
+        const freshIdx = freshList.findIndex((x) => x.id === finalItem.id);
+        if (freshIdx >= 0) {
+          freshList[freshIdx] = finalItem;
+          saveLocalData(state.data);
+          renderCurrentTab();
+        }
+        if (
+          collection === 'movies' &&
+          finalItem.platform &&
+          (finalItem.platform !== item.platform || options.refreshPlatform)
+        ) {
+          showSnackbar(`Onde assistir "${finalItem.title}": ${finalItem.platform}`, 4000);
+        }
+      }
       state.config.lastSyncedAt = new Date().toISOString();
       saveConfig(state.config);
       setSyncStatus('synced');
+      return finalItem;
     } catch {
       setSyncStatus('error');
       showSnackbar('Salvo neste dispositivo. Falha ao enviar para o Sheets.');
     }
   }
+  return enriched;
 }
 
 async function persistDelete(collection, id) {
@@ -738,8 +758,51 @@ function getFilteredMovies() {
   return items;
 }
 
+function renderWatchStripHtml(platform, { inEditor = false } = {}) {
+  const hasPlatform = Boolean(platform && String(platform).trim());
+  const isConnected = Boolean(state.config.appsScriptUrl);
+
+  if (hasPlatform) {
+    return `
+      <div class="watch-strip" aria-label="Onde assistir (somente leitura)">
+        <span class="watch-strip-left">
+          <span class="material-symbols-rounded" aria-hidden="true">live_tv</span>
+          <span>Onde assistir: <strong>${escapeHtml(platform)}</strong></span>
+        </span>
+        ${inEditor ? '<span class="watch-strip-meta">Somente leitura · automático</span>' : ''}
+      </div>
+    `;
+  }
+
+  if (inEditor) {
+    return `
+      <div class="watch-strip is-pending" aria-label="Onde assistir (somente leitura)">
+        <span class="watch-strip-left">
+          <span class="material-symbols-rounded" aria-hidden="true">auto_awesome</span>
+          <span>Onde assistir: <strong>${isConnected ? 'buscado automaticamente ao salvar' : 'automático com Sheets conectado'}</strong></span>
+        </span>
+        <span class="watch-strip-meta">Somente leitura</span>
+      </div>
+    `;
+  }
+
+  if (isConnected) {
+    return `
+      <div class="watch-strip is-pending" aria-label="Onde assistir">
+        <span class="watch-strip-left">
+          <span class="material-symbols-rounded" aria-hidden="true">live_tv</span>
+          <span>Onde assistir: <strong>Buscando no streaming BR…</strong></span>
+        </span>
+      </div>
+    `;
+  }
+
+  return '';
+}
+
 function renderMovieCard(movie) {
   const isWatched = movie.status === 'watched';
+  const watchStrip = renderWatchStripHtml(movie.platform);
   return `
     <article class="jora-card ${isWatched ? '' : 'is-wishlist'} ${movie.favorite ? 'is-favorite' : ''}">
       <div class="card-top-row">
@@ -749,7 +812,6 @@ function renderMovieCard(movie) {
               <span class="material-symbols-rounded">${movie.type === 'Série' ? 'tv' : 'movie'}</span>
               ${escapeHtml(movie.type || 'Filme')}
             </span>
-            ${movie.platform ? `<span class="m3-badge">${escapeHtml(movie.platform)}</span>` : ''}
             ${
               isWatched
                 ? `<span class="m3-badge badge-tertiary"><span class="material-symbols-rounded">check_circle</span>Assistido</span>`
@@ -770,6 +832,7 @@ function renderMovieCard(movie) {
         </div>
       </div>
 
+      ${watchStrip}
       ${isWatched ? `<div class="rating-row">${renderStarsHtml(movie.rating)}</div>` : ''}
       ${movie.review ? `<p class="card-review" data-open-movie="${escapeHtml(movie.id)}">${escapeHtml(movie.review)}</p>` : ''}
 
@@ -853,6 +916,14 @@ function renderMoviesView() {
         </p>
       </div>
       <div class="section-header-actions">
+        ${
+          allMovies.length > 0 && state.config.appsScriptUrl
+            ? `<md-outlined-button id="refresh-movie-platforms-btn">
+                <md-icon slot="icon">live_tv</md-icon>
+                Atualizar onde assistir
+              </md-outlined-button>`
+            : ''
+        }
         <md-filled-tonal-button id="open-movie-roulette-btn" ${watchCount === 0 ? 'disabled' : ''}>
           <md-icon slot="icon">casino</md-icon>
           Sortear filme
@@ -949,6 +1020,28 @@ function renderMoviesView() {
 
   document.getElementById('empty-movie-add-btn')?.addEventListener('click', () => openMovieEditor());
   document.getElementById('open-movie-roulette-btn')?.addEventListener('click', () => openRouletteDialog('movies'));
+  document.getElementById('refresh-movie-platforms-btn')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    setSyncStatus('syncing', 'Buscando streamings…');
+    showSnackbar('Atualizando onde assistir no Brasil…', 3500);
+    try {
+      const res = await refreshMoviePlatformsInSheet(state.config.appsScriptUrl);
+      if (res && Array.isArray(res.movies)) {
+        state.data.movies = res.movies;
+        saveLocalData(state.data);
+      }
+      state.config.lastSyncedAt = new Date().toISOString();
+      saveConfig(state.config);
+      setSyncStatus('synced');
+      renderCurrentTab();
+      showSnackbar('Onde assistir atualizado para todos os títulos!', 3500);
+    } catch {
+      setSyncStatus('error');
+      btn.disabled = false;
+      showSnackbar('Erro ao buscar streamings. Confirme se o Apps Script foi atualizado.', 4500);
+    }
+  });
 
   pageContent.querySelectorAll('[data-open-movie]').forEach((el) => {
     el.addEventListener('click', () => {
@@ -1386,23 +1479,52 @@ function openFoodDetail(place) {
 
 function openMovieDetail(movie) {
   detailDialogTitle.textContent = movie.title;
+  const watchStrip = movie.platform
+    ? renderWatchStripHtml(movie.platform, { inEditor: true })
+    : `
+      <div class="watch-strip is-pending" aria-label="Onde assistir (somente leitura)">
+        <span class="watch-strip-left">
+          <span class="material-symbols-rounded" aria-hidden="true">live_tv</span>
+          <span>Onde assistir: <strong>${state.config.appsScriptUrl ? 'Ainda não encontrado' : 'Conecte o Sheets para busca automática'}</strong></span>
+        </span>
+        <span class="watch-strip-meta">Somente leitura</span>
+      </div>
+    `;
+
   detailDialogBody.innerHTML = `
     <div class="card-badges-row">
       <span class="m3-badge badge-primary">${escapeHtml(movie.type || 'Filme')}</span>
-      ${movie.platform ? `<span class="m3-badge">${escapeHtml(movie.platform)}</span>` : ''}
       ${movie.genre ? `<span class="m3-badge">${escapeHtml(movie.genre)}</span>` : ''}
     </div>
+    ${watchStrip}
     ${movie.status === 'watched' ? `<div>${renderStarsHtml(movie.rating)}</div>` : ''}
     <div class="detail-review-box">${escapeHtml(movie.review || 'Sem anotações ainda.')}</div>
   `;
 
   detailDialogActions.innerHTML = `
     <md-text-button id="detail-delete-btn" type="button" style="--md-text-button-label-text-color: var(--md-sys-color-error);">Excluir</md-text-button>
+    ${
+      state.config.appsScriptUrl
+        ? `<md-outlined-button id="detail-refresh-watch-btn" type="button">
+            <md-icon slot="icon">live_tv</md-icon>
+            Atualizar onde assistir
+          </md-outlined-button>`
+        : ''
+    }
     <md-filled-tonal-button id="detail-edit-btn" type="button">Editar</md-filled-tonal-button>
     <md-text-button id="detail-close-btn" type="button">Fechar</md-text-button>
   `;
 
   document.getElementById('detail-close-btn').addEventListener('click', () => detailDialog.close());
+  document.getElementById('detail-refresh-watch-btn')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    showSnackbar(`Buscando onde assistir "${movie.title}"…`, 3000);
+    const updated = await persistUpsert('movies', movie, { refreshPlatform: true });
+    if (detailDialog.open && updated) {
+      openMovieDetail(updated);
+    }
+  });
   document.getElementById('detail-edit-btn').addEventListener('click', () => {
     detailDialog.close();
     openMovieEditor(movie);
@@ -1412,7 +1534,7 @@ function openMovieDetail(movie) {
     askDelete('movies', movie.id, movie.title);
   });
 
-  detailDialog.show();
+  if (!detailDialog.open) detailDialog.show();
 }
 
 // ==========================================================================
@@ -1662,7 +1784,7 @@ function openMovieEditor(existing = null) {
     status: 'wishlist',
     rating: 0,
     review: '',
-    platform: 'Netflix',
+    platform: '',
     genre: '',
     favorite: false,
     addedBy: 'JoRa',
@@ -1701,19 +1823,15 @@ function openMovieEditor(existing = null) {
         ).join('')}
       </md-outlined-select>
 
-      <md-outlined-select id="field-movie-platform" label="Onde assistir">
-        ${MOVIE_PLATFORMS.map(
-          (p) => `<md-select-option value="${escapeHtml(p)}" ${item.platform === p ? 'selected' : ''}><div slot="headline">${escapeHtml(p)}</div></md-select-option>`
-        ).join('')}
-      </md-outlined-select>
+      <md-outlined-text-field
+        id="field-movie-genre"
+        label="Gênero (opcional)"
+        value="${escapeHtml(item.genre)}"
+        placeholder="Ex: Romance, Suspense…"
+      ></md-outlined-text-field>
     </div>
 
-    <md-outlined-text-field
-      id="field-movie-genre"
-      label="Gênero (opcional)"
-      value="${escapeHtml(item.genre)}"
-      placeholder="Ex: Romance, Comédia, Suspense…"
-    ></md-outlined-text-field>
+    ${renderWatchStripHtml(item.platform, { inEditor: true })}
 
     <div id="movie-watched-fields" style="display:${currentStatus === 'watched' ? 'flex' : 'none'}; flex-direction:column; gap:14px;">
       <div>
@@ -1760,14 +1878,18 @@ function openMovieEditor(existing = null) {
       return;
     }
 
+    const selectedType = document.getElementById('field-movie-type').value || 'Filme';
+    const titleOrTypeChanged = !isEdit || title !== item.title || selectedType !== item.type;
+    const shouldRefreshPlatform = titleOrTypeChanged || !item.platform;
+
     const payload = {
       id: isEdit ? item.id : generateId('mv'),
       title,
-      type: document.getElementById('field-movie-type').value || 'Filme',
+      type: selectedType,
       status: currentStatus,
       rating: currentStatus === 'watched' ? starCtrl.getValue() : 0,
       review: currentStatus === 'watched' ? document.getElementById('field-movie-review').value.trim() : '',
-      platform: document.getElementById('field-movie-platform').value || '',
+      platform: titleOrTypeChanged ? '' : (item.platform || ''),
       genre: document.getElementById('field-movie-genre').value.trim(),
       favorite: Boolean(document.getElementById('field-movie-fav').selected),
       addedBy: item.addedBy || 'JoRa',
@@ -1775,8 +1897,12 @@ function openMovieEditor(existing = null) {
     };
 
     editorDialog.close();
-    persistUpsert('movies', payload);
-    showSnackbar(isEdit ? `"${payload.title}" atualizado!` : `"${payload.title}" salvo na lista!`);
+    persistUpsert('movies', payload, { refreshPlatform: shouldRefreshPlatform });
+    if (state.config.appsScriptUrl && shouldRefreshPlatform) {
+      showSnackbar(`"${payload.title}" salvo! Buscando onde assistir…`, 3200);
+    } else {
+      showSnackbar(isEdit ? `"${payload.title}" atualizado!` : `"${payload.title}" salvo na lista!`);
+    }
   };
 
   editorDialog.show();

@@ -1,14 +1,14 @@
 /**
  * The JoRa Ultimate Guide — Google Apps Script Backend
  *
- * Como publicar (1 minuto):
+ * Como publicar / atualizar (30 segundos):
  * 1. Abra a planilha "The JoRa Ultimate Guide - Database" no Google Sheets
  * 2. Vá em Extensões > Apps Script
- * 3. Apague o conteúdo padrão e cole este código completo
- * 4. Clique em "Implantar" > "Nova implantação" > Tipo: "App da Web"
- *    - Executar como: "Eu"
- *    - Quem pode acessar: "Qualquer pessoa"
- * 5. Copie a URL gerada e cole nas Configurações do app!
+ * 3. Substitua todo o código por este arquivo e salve
+ * 4. Se for a primeira vez: "Implantar" > "Nova implantação" > Tipo: "App da Web"
+ *    - Executar como: "Eu" | Quem pode acessar: "Qualquer pessoa"
+ *    Se estiver atualizando: "Implantar" > "Gerenciar implantações" > Editar (lápis)
+ *    - Versão: "Nova versão" > "Implantar" (mantém a mesma URL!)
  */
 
 const SHEETS_CONFIG = {
@@ -80,6 +80,115 @@ function readSheet(key) {
     });
 }
 
+// ==========================================================================
+// Automatic "Onde Assistir" Lookup (Brazil — JustWatch GraphQL)
+// ==========================================================================
+
+function normalizePlatformName(rawName) {
+  if (!rawName) return '';
+  let name = String(rawName)
+    .replace(/\s+Standard with Ads$/i, '')
+    .replace(/\s+Basic with Ads$/i, '')
+    .replace(/\s+with Ads$/i, '')
+    .replace(/\s+Amazon Channel$/i, '')
+    .replace(/\s+Apple TV Channel$/i, '')
+    .replace(/\s+Globoplay Channel$/i, '')
+    .replace(/\s+Roku Premium Channel$/i, '')
+    .trim();
+
+  const aliases = {
+    'Amazon Prime Video': 'Prime Video',
+    'HBO Max': 'Max',
+    'Disney Plus': 'Disney+',
+    'Star Plus': 'Disney+',
+    'Apple TV Plus': 'Apple TV+',
+    'Paramount Plus': 'Paramount+',
+    'Claro video': 'Claro tv+',
+    'Claro Video': 'Claro tv+',
+  };
+  return aliases[name] || name;
+}
+
+function lookupWhereToWatchBR(title, type) {
+  if (!title || !String(title).trim()) return '';
+  try {
+    const filter = { searchQuery: String(title).trim() };
+    if (type === 'Série') filter.objectTypes = ['SHOW'];
+    else if (type === 'Filme') filter.objectTypes = ['MOVIE'];
+
+    const query =
+      'query GetSuggestedTitles($country: Country!, $language: Language!, $first: Int!, $filter: TitleFilter) {' +
+      '  popularTitles(country: $country, first: $first, filter: $filter) {' +
+      '    edges {' +
+      '      node {' +
+      '        content(country: $country, language: $language) { title }' +
+      '        offers(country: $country, platform: WEB) {' +
+      '          monetizationType' +
+      '          package { clearName }' +
+      '        }' +
+      '      }' +
+      '    }' +
+      '  }' +
+      '}';
+
+    const response = UrlFetchApp.fetch('https://apis.justwatch.com/graphql', {
+      method: 'post',
+      contentType: 'application/json',
+      muteHttpExceptions: true,
+      payload: JSON.stringify({
+        query: query,
+        variables: { country: 'BR', language: 'pt', first: 3, filter: filter }
+      })
+    });
+
+    if (response.getResponseCode() !== 200) return '';
+    const json = JSON.parse(response.getContentText());
+    const edges =
+      json &&
+      json.data &&
+      json.data.popularTitles &&
+      Array.isArray(json.data.popularTitles.edges)
+        ? json.data.popularTitles.edges
+        : [];
+    if (!edges.length) return '';
+
+    const offers = (edges[0].node && edges[0].node.offers) || [];
+    const seen = {};
+    const streaming = [];
+    let inCinema = false;
+    let rentOrBuy = false;
+
+    offers.forEach(function (offer) {
+      const mType = offer && offer.monetizationType;
+      const pkgName = offer && offer.package && offer.package.clearName;
+      if (mType === 'FLATRATE' || mType === 'FREE' || mType === 'ADS') {
+        const clean = normalizePlatformName(pkgName);
+        if (clean && !seen[clean]) {
+          seen[clean] = true;
+          streaming.push(clean);
+        }
+      } else if (mType === 'CINEMA') {
+        inCinema = true;
+      } else if (mType === 'RENT' || mType === 'BUY') {
+        rentOrBuy = true;
+      }
+    });
+
+    if (streaming.length > 0) {
+      return streaming.slice(0, 3).join(' · ');
+    }
+    if (inCinema) return 'Cinema';
+    if (rentOrBuy) return 'Aluguel / Compra';
+    return 'Indisponível no streaming BR';
+  } catch (err) {
+    return '';
+  }
+}
+
+// ==========================================================================
+// HTTP Handlers
+// ==========================================================================
+
 function doGet() {
   try {
     return jsonResponse({
@@ -109,8 +218,31 @@ function doPost(e) {
       if (!SHEETS_CONFIG[collection] || !item || !item.id) {
         return jsonResponse({ ok: false, error: 'Payload inválido' });
       }
+      if (collection === 'movies' && (!item.platform || payload.refreshPlatform)) {
+        const foundPlatform = lookupWhereToWatchBR(item.title, item.type);
+        if (foundPlatform) {
+          item.platform = foundPlatform;
+        }
+      }
       upsertRow(collection, item);
-      return jsonResponse({ ok: true, id: item.id });
+      return jsonResponse({ ok: true, id: item.id, item: item });
+    }
+
+    if (action === 'refreshMoviePlatforms') {
+      const movies = readSheet('movies');
+      const nowIso = new Date().toISOString();
+      const updated = movies.map(function (m) {
+        const found = lookupWhereToWatchBR(m.title, m.type);
+        if (found) {
+          m.platform = found;
+          m.updatedAt = nowIso;
+        }
+        return m;
+      });
+      if (updated.length > 0) {
+        replaceSheet('movies', updated);
+      }
+      return jsonResponse({ ok: true, movies: updated });
     }
 
     if (action === 'delete') {

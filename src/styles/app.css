@@ -699,6 +699,47 @@ md-secondary-tab[active] .tab-count-badge {
   font-weight: 700;
 }
 
+/* Movies Read-Only "Onde Assistir" Strip */
+.watch-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-size: 0.81rem;
+  line-height: 1.35;
+}
+
+.watch-strip-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.watch-strip-left .material-symbols-rounded {
+  font-size: 17px;
+  flex-shrink: 0;
+}
+
+.watch-strip-left strong {
+  font-weight: 700;
+}
+
+.watch-strip-meta {
+  font-size: 0.74rem;
+  font-weight: 500;
+  opacity: 0.82;
+}
+
+.watch-strip.is-pending {
+  opacity: 0.85;
+}
+
 /* Duo Gourmet Filter Chip Accent */
 md-filter-chip.duo-filter-chip {
   --md-filter-chip-outline-color: var(--duo-border);

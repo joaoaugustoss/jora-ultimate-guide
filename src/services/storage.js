@@ -158,9 +158,14 @@ async function postToAppsScript(appsScriptUrl, body) {
   return payload;
 }
 
-export async function pushUpsertToSheet(appsScriptUrl, collection, item) {
+export async function pushUpsertToSheet(appsScriptUrl, collection, item, options = {}) {
   if (!appsScriptUrl) return null;
-  return postToAppsScript(appsScriptUrl, { action: 'upsert', collection, item });
+  return postToAppsScript(appsScriptUrl, { action: 'upsert', collection, item, ...options });
+}
+
+export async function refreshMoviePlatformsInSheet(appsScriptUrl) {
+  if (!appsScriptUrl) throw new Error('URL do Apps Script não configurada.');
+  return postToAppsScript(appsScriptUrl, { action: 'refreshMoviePlatforms' });
 }
 
 export async function pushDeleteToSheet(appsScriptUrl, collection, id) {
