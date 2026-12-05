@@ -51,11 +51,51 @@ export function loadLocalData() {
       return seed;
     }
     const parsed = JSON.parse(raw);
-    return {
-      food: Array.isArray(parsed.food) ? parsed.food : [],
+    const seed = getInitialSeedData();
+    const seedById = new Map(seed.food.map((item) => [item.id, item]));
+    let changed = false;
+
+    const food = (Array.isArray(parsed.food) ? parsed.food : []).map((item) => {
+      const normalizedId = item.id === 'fp-adega-steakehouse' ? 'fp-adega-steakhouse' : item.id;
+      const seedMatch = seedById.get(normalizedId);
+      const next = { ...item, id: normalizedId };
+
+      if (next.category === 'Café / Lanche') {
+        next.category = 'Café';
+        changed = true;
+      }
+
+      if (seedMatch) {
+        if (next.googleRating === undefined) {
+          next.googleRating = seedMatch.googleRating;
+          next.googleReviews = seedMatch.googleReviews;
+          changed = true;
+        }
+        if (next.duoGourmet === undefined) {
+          next.duoGourmet = seedMatch.duoGourmet;
+          next.duoGourmetSchedule = seedMatch.duoGourmetSchedule;
+          next.duoGourmetUrl = seedMatch.duoGourmetUrl;
+          changed = true;
+        }
+        if (!next.neighborhood && seedMatch.neighborhood) {
+          next.neighborhood = seedMatch.neighborhood;
+          changed = true;
+        }
+        if (next.id === 'fp-babel' && next.category === 'Restaurante') {
+          next.category = 'Bar';
+          changed = true;
+        }
+      }
+      return next;
+    });
+
+    const result = {
+      food,
       movies: Array.isArray(parsed.movies) ? parsed.movies : [],
       gifts: Array.isArray(parsed.gifts) ? parsed.gifts : [],
     };
+    if (changed) saveLocalData(result);
+    return result;
   } catch {
     return getInitialSeedData();
   }

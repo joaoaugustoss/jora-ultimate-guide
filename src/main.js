@@ -41,7 +41,7 @@ const state = {
   syncStatus: 'local', // 'local' | 'syncing' | 'synced' | 'error'
   revealedGiftIds: new Set(),
   filters: {
-    food: { subtab: 'all', search: '', category: '', sort: 'default' },
+    food: { subtab: 'all', search: '', category: '', duoOnly: false, sort: 'default' },
     movies: { subtab: 'all', search: '', type: '', sort: 'default' },
     gifts: { subtab: 'all', search: '', status: '', sort: 'default' },
   },
@@ -118,11 +118,31 @@ function categoryIcon(cat) {
       return 'local_bar';
     case 'Hamburgueria':
       return 'lunch_dining';
+    case 'Café':
     case 'Café / Lanche':
       return 'local_cafe';
     default:
       return 'restaurant';
   }
+}
+
+function categoryBadgeClass(cat) {
+  switch (cat) {
+    case 'Bar':
+      return 'cat-bar';
+    case 'Hamburgueria':
+      return 'cat-hamburgueria';
+    case 'Café':
+    case 'Café / Lanche':
+      return 'cat-cafe';
+    default:
+      return 'cat-restaurante';
+  }
+}
+
+function formatGoogleRating(val) {
+  const num = Number(val) || 0;
+  return num > 0 ? num.toFixed(1).replace('.', ',') : '';
 }
 
 function giftStatusMeta(status) {
@@ -292,16 +312,23 @@ function getFilteredFood() {
   else if (f.subtab === 'favorites') items = items.filter((i) => Boolean(i.favorite));
 
   if (f.category) items = items.filter((i) => i.category === f.category);
+  if (f.duoOnly) items = items.filter((i) => Boolean(i.duoGourmet));
 
   if (q) {
     items = items.filter((i) => {
-      const hay = normalizeText(`${i.name} ${i.category} ${i.review} ${i.tags} ${i.neighborhood}`);
+      const hay = normalizeText(
+        `${i.name} ${i.category} ${i.review} ${i.tags} ${i.neighborhood} ${i.duoGourmet ? 'duo gourmet' : ''} ${i.duoGourmetSchedule || ''}`
+      );
       return hay.includes(q);
     });
   }
 
   if (f.sort === 'rating') {
     items.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0) || a.name.localeCompare(b.name, 'pt-BR'));
+  } else if (f.sort === 'google') {
+    items.sort(
+      (a, b) => (Number(b.googleRating) || 0) - (Number(a.googleRating) || 0) || a.name.localeCompare(b.name, 'pt-BR')
+    );
   } else if (f.sort === 'alpha') {
     items.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   } else if (f.sort === 'recent') {
@@ -318,7 +345,7 @@ function getFilteredFood() {
       }
       const catDiff = FOOD_CATEGORIES.indexOf(a.category) - FOOD_CATEGORIES.indexOf(b.category);
       if (catDiff !== 0) return catDiff;
-      return a.name.localeCompare(b.name, 'pt-BR');
+      return (Number(b.googleRating) || 0) - (Number(a.googleRating) || 0) || a.name.localeCompare(b.name, 'pt-BR');
     });
   }
 
@@ -343,12 +370,36 @@ function renderFoodCard(place) {
     returnBadge = `<span class="m3-badge badge-pass">Passo</span>`;
   }
 
+  const gScore = formatGoogleRating(place.googleRating);
+  const gMapsRow = !isVisited && (gScore || place.googleReviews)
+    ? `
+      <div class="gmaps-score-row">
+        <span class="gmaps-score-left">
+          <span class="material-symbols-rounded" aria-hidden="true">${gScore ? 'star' : 'new_releases'}</span>
+          ${gScore ? `Google Maps ${gScore}` : escapeHtml(place.googleReviews)}
+        </span>
+        ${gScore && place.googleReviews ? `<span class="gmaps-reviews-count">${escapeHtml(place.googleReviews)} avaliações</span>` : ''}
+      </div>
+    `
+    : '';
+
+  const duoStrip = place.duoGourmet
+    ? `
+      <div class="duo-schedule-strip">
+        <span class="material-symbols-rounded" aria-hidden="true">confirmation_number</span>
+        <div>
+          <strong>Duo Gourmet</strong>${place.duoGourmetSchedule ? ` · ${escapeHtml(place.duoGourmetSchedule)}` : ' · Disponível'}
+        </div>
+      </div>
+    `
+    : '';
+
   return `
     <article class="jora-card ${isVisited ? '' : 'is-wishlist'} ${place.favorite ? 'is-favorite' : ''}" data-card-id="${escapeHtml(place.id)}">
       <div class="card-top-row">
         <div class="card-title-block" data-open-food="${escapeHtml(place.id)}">
           <div class="card-badges-row">
-            <span class="m3-badge ${isVisited ? 'badge-primary' : ''}">
+            <span class="m3-badge ${categoryBadgeClass(place.category)}">
               <span class="material-symbols-rounded">${categoryIcon(place.category)}</span>
               ${escapeHtml(place.category || 'Restaurante')}
             </span>
@@ -364,7 +415,7 @@ function renderFoodCard(place) {
             place.neighborhood || place.priceRange
               ? `<div class="card-subinfo">
                   ${place.neighborhood ? `<span>${escapeHtml(place.neighborhood)}</span>` : ''}
-                  ${place.priceRange ? `<span>${escapeHtml(place.priceRange)}</span>` : ''}
+                  ${place.priceRange ? `<span>· ${escapeHtml(place.priceRange)}</span>` : ''}
                 </div>`
               : ''
           }
@@ -383,6 +434,9 @@ function renderFoodCard(place) {
       </div>
 
       ${isVisited ? `<div class="rating-row">${renderStarsHtml(place.rating)}</div>` : ''}
+
+      ${gMapsRow}
+      ${duoStrip}
 
       ${
         place.review
@@ -443,6 +497,7 @@ function renderFoodView() {
   const wishlistCount = allFood.filter((x) => x.status !== 'visited').length;
   const visitedCount = allFood.filter((x) => x.status === 'visited').length;
   const favCount = allFood.filter((x) => Boolean(x.favorite)).length;
+  const duoCount = allFood.filter((x) => Boolean(x.duoGourmet)).length;
   const f = state.filters.food;
   const filtered = getFilteredFood();
 
@@ -492,7 +547,7 @@ function renderFoodView() {
         </div>
         <h2 class="section-heading">Onde comer em Belo Horizonte</h2>
         <p class="section-meta">
-          <strong>${visitedCount}</strong> lugares avaliados e <strong>${wishlistCount}</strong> na nossa wishlist esperando o próximo date.
+          <strong>${visitedCount}</strong> avaliados · <strong>${wishlistCount}</strong> na wishlist · <strong>${duoCount}</strong> no Duo Gourmet.
         </p>
       </div>
       <div class="section-header-actions">
@@ -519,7 +574,7 @@ function renderFoodView() {
           <input
             type="search"
             id="food-search-input"
-            placeholder="Buscar restaurante, prato, tag ou review…"
+            placeholder="Buscar lugar, bairro, Duo Gourmet ou review…"
             value="${escapeHtml(f.search)}"
             aria-label="Buscar restaurantes"
           />
@@ -532,7 +587,8 @@ function renderFoodView() {
           <span class="material-symbols-rounded" aria-hidden="true">sort</span>
           <select id="food-sort-select" aria-label="Ordenar lugares">
             <option value="default" ${f.sort === 'default' ? 'selected' : ''}>Destaque</option>
-            <option value="rating" ${f.sort === 'rating' ? 'selected' : ''}>Melhor nota</option>
+            <option value="google" ${f.sort === 'google' ? 'selected' : ''}>Melhor nota Google</option>
+            <option value="rating" ${f.sort === 'rating' ? 'selected' : ''}>Nossa melhor nota</option>
             <option value="alpha" ${f.sort === 'alpha' ? 'selected' : ''}>Ordem A–Z</option>
             <option value="recent" ${f.sort === 'recent' ? 'selected' : ''}>Mais recentes</option>
           </select>
@@ -550,6 +606,12 @@ function renderFoodView() {
               ></md-filter-chip>
             `
           ).join('')}
+          <md-filter-chip
+            id="food-duo-chip"
+            class="duo-filter-chip"
+            label="Duo Gourmet (${duoCount})"
+            ${f.duoOnly ? 'selected' : ''}
+          ></md-filter-chip>
         </md-chip-set>
       </div>
     </div>
@@ -588,12 +650,17 @@ function renderFoodView() {
     renderFoodView();
   });
 
-  document.querySelectorAll('#food-category-chips md-filter-chip').forEach((chip) => {
+  document.querySelectorAll('#food-category-chips md-filter-chip[data-cat]').forEach((chip) => {
     chip.addEventListener('click', () => {
       const cat = chip.dataset.cat;
       state.filters.food.category = state.filters.food.category === cat ? '' : cat;
       renderFoodView();
     });
+  });
+
+  document.getElementById('food-duo-chip')?.addEventListener('click', () => {
+    state.filters.food.duoOnly = !state.filters.food.duoOnly;
+    renderFoodView();
   });
 
   document.getElementById('open-food-roulette-btn')?.addEventListener('click', () => openRouletteDialog('food'));
@@ -1203,13 +1270,20 @@ function openFoodDetail(place) {
         .filter(Boolean)
     : [];
 
+  const gScore = formatGoogleRating(place.googleRating);
+
   detailDialogTitle.textContent = place.name;
   detailDialogBody.innerHTML = `
     <div class="card-badges-row">
-      <span class="m3-badge badge-primary">
+      <span class="m3-badge ${categoryBadgeClass(place.category)}">
         <span class="material-symbols-rounded">${categoryIcon(place.category)}</span>
         ${escapeHtml(place.category)}
       </span>
+      ${
+        place.duoGourmet
+          ? `<span class="m3-badge badge-duo"><span class="material-symbols-rounded">confirmation_number</span>Duo Gourmet</span>`
+          : ''
+      }
       <span class="m3-badge ${isVisited ? 'badge-tertiary' : ''}">
         ${isVisited ? 'Já fomos' : 'Wishlist'}
       </span>
@@ -1217,6 +1291,34 @@ function openFoodDetail(place) {
     </div>
 
     ${isVisited ? `<div>${renderStarsHtml(place.rating)}</div>` : ''}
+
+    ${
+      gScore || place.googleReviews
+        ? `
+          <div class="gmaps-score-row">
+            <span class="gmaps-score-left">
+              <span class="material-symbols-rounded">star</span>
+              ${gScore ? `Nota Google Maps: ${gScore}` : escapeHtml(place.googleReviews)}
+            </span>
+            ${gScore && place.googleReviews ? `<span class="gmaps-reviews-count">${escapeHtml(place.googleReviews)} avaliações</span>` : ''}
+          </div>
+        `
+        : ''
+    }
+
+    ${
+      place.duoGourmet
+        ? `
+          <div class="duo-schedule-strip">
+            <span class="material-symbols-rounded">confirmation_number</span>
+            <div>
+              <strong>Duo Gourmet disponível</strong><br />
+              ${escapeHtml(place.duoGourmetSchedule || 'Consulte horários no app Duo Gourmet')}
+            </div>
+          </div>
+        `
+        : ''
+    }
 
     ${
       place.review
@@ -1240,6 +1342,16 @@ function openFoodDetail(place) {
 
   detailDialogActions.innerHTML = `
     <md-text-button id="detail-delete-btn" type="button" style="--md-text-button-label-text-color: var(--md-sys-color-error);">Excluir</md-text-button>
+    ${
+      place.duoGourmet && place.duoGourmetUrl
+        ? `<a href="${escapeHtml(place.duoGourmetUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+            <md-outlined-button type="button">
+              <md-icon slot="icon">confirmation_number</md-icon>
+              Duo Gourmet
+            </md-outlined-button>
+          </a>`
+        : ''
+    }
     <a href="${googleMapsUrl(place.name)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
       <md-outlined-button type="button">
         <md-icon slot="icon">map</md-icon>
@@ -1314,6 +1426,11 @@ function openFoodEditor(existing = null, { promotingToVisited = false } = {}) {
     wouldReturn: '',
     neighborhood: '',
     priceRange: '',
+    googleRating: 0,
+    googleReviews: '',
+    duoGourmet: false,
+    duoGourmetSchedule: '',
+    duoGourmetUrl: '',
     addedBy: 'JoRa',
     visitedDate: '',
   };
@@ -1350,7 +1467,7 @@ function openFoodEditor(existing = null, { promotingToVisited = false } = {}) {
     ></md-outlined-text-field>
 
     <div class="form-row-2">
-      <md-outlined-select id="field-food-category" label="Categoria">
+      <md-outlined-select id="field-food-category" label="Tipo / Categoria">
         ${FOOD_CATEGORIES.map(
           (cat) => `<md-select-option value="${escapeHtml(cat)}" ${item.category === cat ? 'selected' : ''}><div slot="headline">${escapeHtml(cat)}</div></md-select-option>`
         ).join('')}
@@ -1400,10 +1517,55 @@ function openFoodEditor(existing = null, { promotingToVisited = false } = {}) {
       ></md-outlined-text-field>
 
       <md-outlined-text-field
+        id="field-food-google-rating"
+        label="Nota Google Maps (0–5)"
+        type="number"
+        step="0.1"
+        min="0"
+        max="5"
+        value="${item.googleRating ? String(item.googleRating) : ''}"
+        placeholder="Ex: 4.7"
+      ></md-outlined-text-field>
+    </div>
+
+    <div class="form-row-2">
+      <md-outlined-text-field
+        id="field-food-google-reviews"
+        label="Qtd. avaliações Google"
+        value="${escapeHtml(item.googleReviews || '')}"
+        placeholder="Ex: 1,2 mil"
+      ></md-outlined-text-field>
+
+      <md-outlined-text-field
         id="field-food-tags"
         label="Tags (separadas por vírgula)"
         value="${escapeHtml(item.tags)}"
-        placeholder="Ex: Romântico, Duo Gourmet"
+        placeholder="Ex: Romântico, Fondue"
+      ></md-outlined-text-field>
+    </div>
+
+    <div class="switch-row">
+      <div class="switch-row-label">
+        <strong>Aceita Duo Gourmet</strong>
+        <span>Exibe o selo e os horários do benefício no card</span>
+      </div>
+      <md-switch id="field-food-duo" ${item.duoGourmet ? 'selected' : ''}></md-switch>
+    </div>
+
+    <div id="food-duo-fields" style="display:${item.duoGourmet ? 'flex' : 'none'}; flex-direction:column; gap:12px;">
+      <md-outlined-text-field
+        id="field-food-duo-schedule"
+        label="Dias e horários Duo Gourmet"
+        value="${escapeHtml(item.duoGourmetSchedule || '')}"
+        placeholder="Ex: Ter a Qui: 19h–23h · Sáb: 12h–15h"
+      ></md-outlined-text-field>
+
+      <md-outlined-text-field
+        id="field-food-duo-url"
+        label="Link da página no Duo Gourmet (opcional)"
+        type="url"
+        value="${escapeHtml(item.duoGourmetUrl || '')}"
+        placeholder="https://www.duogourmet.com.br/..."
       ></md-outlined-text-field>
     </div>
 
@@ -1417,6 +1579,10 @@ function openFoodEditor(existing = null, { promotingToVisited = false } = {}) {
   `;
 
   const starCtrl = mountStarPicker(document.getElementById('food-star-picker'), item.rating || 0);
+
+  document.getElementById('field-food-duo')?.addEventListener('change', (e) => {
+    document.getElementById('food-duo-fields').style.display = e.target.selected ? 'flex' : 'none';
+  });
 
   document.querySelectorAll('#food-status-seg .segmented-option').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1446,6 +1612,10 @@ function openFoodEditor(existing = null, { promotingToVisited = false } = {}) {
       return;
     }
 
+    const duoEnabled = Boolean(document.getElementById('field-food-duo').selected);
+    const rawGoogleRating = Number(document.getElementById('field-food-google-rating').value);
+    const googleRating = Number.isFinite(rawGoogleRating) && rawGoogleRating > 0 ? Math.min(5, rawGoogleRating) : 0;
+
     const payload = {
       id: isEdit ? item.id : generateId('fp'),
       name,
@@ -1458,6 +1628,11 @@ function openFoodEditor(existing = null, { promotingToVisited = false } = {}) {
       wouldReturn: currentStatus === 'visited' ? currentReturn : '',
       neighborhood: document.getElementById('field-food-neighborhood').value.trim(),
       priceRange: document.getElementById('field-food-price').value || '',
+      googleRating,
+      googleReviews: document.getElementById('field-food-google-reviews').value.trim(),
+      duoGourmet: duoEnabled,
+      duoGourmetSchedule: duoEnabled ? document.getElementById('field-food-duo-schedule').value.trim() : '',
+      duoGourmetUrl: duoEnabled ? document.getElementById('field-food-duo-url').value.trim() : '',
       addedBy: item.addedBy || 'JoRa',
       visitedDate:
         currentStatus === 'visited'
@@ -1727,12 +1902,14 @@ function openGiftEditor(existing = null) {
 let rouletteMode = 'food';
 let rouletteCategory = 'ALL';
 let roulettePoolMode = 'wishlist'; // 'wishlist' | 'favorites' | 'all'
+let rouletteDuoOnly = false;
 let rouletteTimer = null;
 
 function openRouletteDialog(mode = 'food') {
   rouletteMode = mode;
   rouletteCategory = 'ALL';
   roulettePoolMode = 'wishlist';
+  rouletteDuoOnly = false;
   rouletteDialogTitle.textContent = mode === 'food' ? 'Onde vamos hoje?' : 'O que vamos assistir?';
 
   const cats = mode === 'food' ? FOOD_CATEGORIES : MOVIE_TYPES;
@@ -1755,6 +1932,20 @@ function openRouletteDialog(mode = 'food') {
         ${cats.map((c) => `<md-filter-chip label="${escapeHtml(c)}" data-cat="${escapeHtml(c)}"></md-filter-chip>`).join('')}
       </md-chip-set>
     </div>
+
+    ${
+      mode === 'food'
+        ? `
+          <div class="switch-row">
+            <div class="switch-row-label">
+              <strong>Só Duo Gourmet</strong>
+              <span>Sorteia apenas lugares com 2 pratos pelo preço de 1</span>
+            </div>
+            <md-switch id="roulette-duo-switch"></md-switch>
+          </div>
+        `
+        : ''
+    }
 
     <div class="roulette-stage" id="roulette-stage">
       <span class="roulette-winner-cat" id="roulette-cat-label">Sorteando…</span>
@@ -1784,6 +1975,11 @@ function openRouletteDialog(mode = 'food') {
     });
   });
 
+  document.getElementById('roulette-duo-switch')?.addEventListener('change', (e) => {
+    rouletteDuoOnly = e.target.selected;
+    spinRoulette();
+  });
+
   rouletteDialog.show();
   spinRoulette();
 }
@@ -1794,6 +1990,7 @@ function getRouletteCandidates() {
     if (roulettePoolMode === 'wishlist') list = list.filter((x) => x.status !== 'visited');
     else if (roulettePoolMode === 'favorites') list = list.filter((x) => Boolean(x.favorite));
     if (rouletteCategory !== 'ALL') list = list.filter((x) => x.category === rouletteCategory);
+    if (rouletteDuoOnly) list = list.filter((x) => Boolean(x.duoGourmet));
     return list;
   } else {
     let list = [...state.data.movies];
@@ -1817,7 +2014,7 @@ function spinRoulette() {
     stage.classList.remove('spinning');
     catLabel.textContent = 'Ops!';
     nameLabel.textContent = 'Nenhuma opção neste filtro';
-    noteLabel.textContent = 'Tente escolher "Qualquer" categoria ou mudar o filtro acima.';
+    noteLabel.textContent = 'Tente escolher "Qualquer" categoria ou ajustar os filtros acima.';
     actionsWrap.innerHTML = '';
     return;
   }
@@ -1839,11 +2036,24 @@ function spinRoulette() {
       stage.classList.remove('spinning');
       const winner = candidates[Math.floor(Math.random() * candidates.length)];
       if (rouletteMode === 'food') {
-        catLabel.textContent = `${winner.category} · ${winner.status === 'visited' ? 'Favorito para voltar' : 'Novo lugar da Wishlist!'}`;
+        const gScore = formatGoogleRating(winner.googleRating);
+        const metaParts = [
+          winner.category,
+          winner.neighborhood,
+          gScore ? `Google ★ ${gScore}` : '',
+        ].filter(Boolean);
+        catLabel.textContent = metaParts.join(' · ');
         nameLabel.textContent = winner.name;
-        noteLabel.textContent = winner.review
-          ? winner.review.slice(0, 140) + (winner.review.length > 140 ? '…' : '')
-          : 'Bora conhecer esse lugar juntos hoje em BH?';
+
+        const duoNote = winner.duoGourmet
+          ? `Duo Gourmet: ${winner.duoGourmetSchedule || 'Disponível'}`
+          : '';
+        noteLabel.textContent =
+          duoNote ||
+          (winner.review
+            ? winner.review.slice(0, 140) + (winner.review.length > 140 ? '…' : '')
+            : 'Bora conhecer esse lugar juntos hoje em BH?');
+
         actionsWrap.innerHTML = `
           <a href="${googleMapsUrl(winner.name)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
             <md-filled-tonal-button type="button">
@@ -1851,6 +2061,16 @@ function spinRoulette() {
               Abrir no Maps
             </md-filled-tonal-button>
           </a>
+          ${
+            winner.duoGourmet && winner.duoGourmetUrl
+              ? `<a href="${escapeHtml(winner.duoGourmetUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+                  <md-outlined-button type="button">
+                    <md-icon slot="icon">confirmation_number</md-icon>
+                    Duo Gourmet
+                  </md-outlined-button>
+                </a>`
+              : ''
+          }
         `;
       } else {
         catLabel.textContent = [winner.type, winner.platform].filter(Boolean).join(' · ');

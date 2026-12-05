@@ -61,6 +61,23 @@
   --jora-pass-bg: #F3E5E3;
   --jora-pass-fg: #6B4D4A;
 
+  /* Category Tonal Tags (Light) */
+  --cat-restaurante-bg: #FFDAD6;
+  --cat-restaurante-fg: #5F1413;
+  --cat-bar-bg: #EEDBFF;
+  --cat-bar-fg: #4B1D70;
+  --cat-cafe-bg: #FFE6C4;
+  --cat-cafe-fg: #5B3800;
+  --cat-burger-bg: #DCECC8;
+  --cat-burger-fg: #244712;
+
+  /* Duo Gourmet & Google Maps Accents (Light) */
+  --duo-bg: #FFF0CC;
+  --duo-fg: #664400;
+  --duo-border: #E8C774;
+  --gmaps-bg: #E7F0FD;
+  --gmaps-fg: #18498E;
+
   /* Elevation Shadows */
   --md-sys-elevation-1: 0 1px 2px rgba(35, 25, 24, 0.08), 0 1px 3px 1px rgba(35, 25, 24, 0.05);
   --md-sys-elevation-2: 0 2px 6px 2px rgba(35, 25, 24, 0.08), 0 1px 2px rgba(35, 25, 24, 0.08);
@@ -123,6 +140,23 @@
   --jora-warn-fg: #F7D488;
   --jora-pass-bg: #3A2C2A;
   --jora-pass-fg: #D1B8B5;
+
+  /* Category Tonal Tags (Dark) */
+  --cat-restaurante-bg: #6D2623;
+  --cat-restaurante-fg: #FFDAD6;
+  --cat-bar-bg: #4E276D;
+  --cat-bar-fg: #EEDBFF;
+  --cat-cafe-bg: #5C3B0B;
+  --cat-cafe-fg: #FFE6C4;
+  --cat-burger-bg: #2D4A1C;
+  --cat-burger-fg: #DCECC8;
+
+  /* Duo Gourmet & Google Maps Accents (Dark) */
+  --duo-bg: #4A360D;
+  --duo-fg: #FFE099;
+  --duo-border: #785B1E;
+  --gmaps-bg: #1B3459;
+  --gmaps-fg: #C5DFFF;
 
   --md-sys-elevation-1: 0 1px 3px rgba(0, 0, 0, 0.35);
   --md-sys-elevation-2: 0 3px 8px rgba(0, 0, 0, 0.45);

@@ -17,6 +17,7 @@ const SHEETS_CONFIG = {
     headers: [
       'id', 'name', 'category', 'status', 'rating', 'review',
       'favorite', 'tags', 'wouldReturn', 'neighborhood', 'priceRange',
+      'googleRating', 'googleReviews', 'duoGourmet', 'duoGourmetSchedule', 'duoGourmetUrl',
       'addedBy', 'visitedDate', 'updatedAt'
     ]
   },
@@ -66,9 +67,9 @@ function readSheet(key) {
       headers.forEach((h) => {
         const idx = fileHeaders.indexOf(h);
         let val = idx >= 0 ? row[idx] : '';
-        if (h === 'favorite') {
+        if (h === 'favorite' || h === 'duoGourmet') {
           val = val === true || String(val).toUpperCase() === 'TRUE';
-        } else if (h === 'rating') {
+        } else if (h === 'rating' || h === 'googleRating') {
           val = Number(val) || 0;
         } else {
           val = val === null || val === undefined ? '' : String(val);
@@ -142,8 +143,8 @@ function doPost(e) {
 function rowFromItem(headers, item) {
   return headers.map((h) => {
     const val = item[h];
-    if (h === 'favorite') return Boolean(val);
-    if (h === 'rating') return Number(val) || 0;
+    if (h === 'favorite' || h === 'duoGourmet') return Boolean(val);
+    if (h === 'rating' || h === 'googleRating') return Number(val) || 0;
     return val === undefined || val === null ? '' : String(val);
   });
 }
