@@ -29,6 +29,12 @@ import {
 } from './services/storage.js';
 
 import { mountStarPicker, renderStarsHtml } from './components/starRating.js';
+import {
+  WEEKDAYS,
+  getDuoHoursForDay,
+  getWeekdayMeta,
+  hasDuoGourmetOnDay,
+} from './utils/duoSchedule.js';
 
 // ==========================================================================
 // Application State
@@ -1902,14 +1908,50 @@ function openGiftEditor(existing = null) {
 let rouletteMode = 'food';
 let rouletteCategory = 'ALL';
 let roulettePoolMode = 'wishlist'; // 'wishlist' | 'favorites' | 'all'
+let rouletteDay = 'ALL'; // 'ALL' | '0'..'6'
 let rouletteDuoOnly = false;
 let rouletteTimer = null;
+
+function getFoodBaseCandidates() {
+  let list = [...state.data.food];
+  if (roulettePoolMode === 'wishlist') list = list.filter((x) => x.status !== 'visited');
+  else if (roulettePoolMode === 'favorites') list = list.filter((x) => Boolean(x.favorite));
+  if (rouletteCategory !== 'ALL') list = list.filter((x) => x.category === rouletteCategory);
+  return list;
+}
+
+function updateRouletteDuoCopy() {
+  const titleEl = document.getElementById('roulette-duo-title');
+  const subEl = document.getElementById('roulette-duo-sub');
+  if (!titleEl || !subEl) return;
+
+  const dayMeta = getWeekdayMeta(rouletteDay);
+  const matchingDuo = getFoodBaseCandidates().filter((x) => hasDuoGourmetOnDay(x, rouletteDay));
+  const count = matchingDuo.length;
+  const optWord = count === 1 ? 'opção' : 'opções';
+
+  if (dayMeta) {
+    titleEl.textContent = `Só Duo Gourmet (${dayMeta.short})`;
+    subEl.textContent =
+      count > 0
+        ? `${count} ${optWord} com Duo Gourmet ${dayMeta.prep}`
+        : `Nenhuma opção com Duo Gourmet ${dayMeta.prep} neste filtro`;
+  } else {
+    titleEl.textContent = 'Só Duo Gourmet';
+    subEl.textContent =
+      count > 0
+        ? `${count} ${optWord} com 2 pratos pelo preço de 1`
+        : 'Nenhuma opção com Duo Gourmet neste filtro';
+  }
+}
 
 function openRouletteDialog(mode = 'food') {
   rouletteMode = mode;
   rouletteCategory = 'ALL';
   roulettePoolMode = 'wishlist';
   rouletteDuoOnly = false;
+  const todayIdx = String(new Date().getDay());
+  rouletteDay = mode === 'food' ? todayIdx : 'ALL';
   rouletteDialogTitle.textContent = mode === 'food' ? 'Onde vamos hoje?' : 'O que vamos assistir?';
 
   const cats = mode === 'food' ? FOOD_CATEGORIES : MOVIE_TYPES;
@@ -1936,12 +1978,30 @@ function openRouletteDialog(mode = 'food') {
     ${
       mode === 'food'
         ? `
-          <div class="switch-row">
-            <div class="switch-row-label">
-              <strong>Só Duo Gourmet</strong>
-              <span>Sorteia apenas lugares com 2 pratos pelo preço de 1</span>
+          <div class="roulette-day-duo-row">
+            <label class="roulette-day-field" for="roulette-day-select">
+              <span class="roulette-day-label">
+                <span class="material-symbols-rounded" aria-hidden="true">calendar_today</span>
+                Dia da semana
+              </span>
+              <select id="roulette-day-select" class="roulette-day-select" aria-label="Dia da semana">
+                <option value="ALL">Qualquer dia</option>
+                ${WEEKDAYS.map(
+                  (d) =>
+                    `<option value="${d.value}" ${d.value === todayIdx ? 'selected' : ''}>${d.label}${
+                      d.value === todayIdx ? ' (Hoje)' : ''
+                    }</option>`
+                ).join('')}
+              </select>
+            </label>
+
+            <div class="switch-row">
+              <div class="switch-row-label">
+                <strong id="roulette-duo-title">Só Duo Gourmet</strong>
+                <span id="roulette-duo-sub"></span>
+              </div>
+              <md-switch id="roulette-duo-switch" aria-label="Filtrar apenas Duo Gourmet para o dia selecionado"></md-switch>
             </div>
-            <md-switch id="roulette-duo-switch"></md-switch>
           </div>
         `
         : ''
@@ -1952,6 +2012,7 @@ function openRouletteDialog(mode = 'food') {
       <h3 class="roulette-winner-name" id="roulette-name-label">—</h3>
       <p class="roulette-winner-note" id="roulette-note-label"></p>
       <div class="roulette-actions-inline" id="roulette-winner-actions"></div>
+      <span class="roulette-pool-count" id="roulette-pool-count"></span>
     </div>
   `;
 
@@ -1961,6 +2022,7 @@ function openRouletteDialog(mode = 'food') {
       document.querySelectorAll('#roulette-pool-seg .segmented-option').forEach((b) =>
         b.classList.toggle('active', b === btn)
       );
+      if (rouletteMode === 'food') updateRouletteDuoCopy();
       spinRoulette();
     });
   });
@@ -1971,26 +2033,39 @@ function openRouletteDialog(mode = 'food') {
       document.querySelectorAll('#roulette-cat-chips md-filter-chip').forEach((c) => {
         c.selected = c.dataset.cat === rouletteCategory;
       });
+      if (rouletteMode === 'food') updateRouletteDuoCopy();
       spinRoulette();
     });
   });
 
+  document.getElementById('roulette-day-select')?.addEventListener('change', (e) => {
+    rouletteDay = e.target.value;
+    updateRouletteDuoCopy();
+    if (rouletteDuoOnly) {
+      spinRoulette();
+    } else {
+      // Refresh stage note if current winner has Duo Gourmet hours for the newly chosen day
+      spinRoulette();
+    }
+  });
+
   document.getElementById('roulette-duo-switch')?.addEventListener('change', (e) => {
     rouletteDuoOnly = e.target.selected;
+    updateRouletteDuoCopy();
     spinRoulette();
   });
 
+  if (mode === 'food') updateRouletteDuoCopy();
   rouletteDialog.show();
   spinRoulette();
 }
 
 function getRouletteCandidates() {
   if (rouletteMode === 'food') {
-    let list = [...state.data.food];
-    if (roulettePoolMode === 'wishlist') list = list.filter((x) => x.status !== 'visited');
-    else if (roulettePoolMode === 'favorites') list = list.filter((x) => Boolean(x.favorite));
-    if (rouletteCategory !== 'ALL') list = list.filter((x) => x.category === rouletteCategory);
-    if (rouletteDuoOnly) list = list.filter((x) => Boolean(x.duoGourmet));
+    let list = getFoodBaseCandidates();
+    if (rouletteDuoOnly) {
+      list = list.filter((x) => hasDuoGourmetOnDay(x, rouletteDay));
+    }
     return list;
   } else {
     let list = [...state.data.movies];
@@ -2009,22 +2084,37 @@ function spinRoulette() {
   const nameLabel = document.getElementById('roulette-name-label');
   const noteLabel = document.getElementById('roulette-note-label');
   const actionsWrap = document.getElementById('roulette-winner-actions');
+  const countLabel = document.getElementById('roulette-pool-count');
 
   if (!candidates.length) {
     stage.classList.remove('spinning');
+    const dayMeta = getWeekdayMeta(rouletteDay);
     catLabel.textContent = 'Ops!';
-    nameLabel.textContent = 'Nenhuma opção neste filtro';
-    noteLabel.textContent = 'Tente escolher "Qualquer" categoria ou ajustar os filtros acima.';
+    nameLabel.textContent =
+      rouletteMode === 'food' && rouletteDuoOnly && dayMeta
+        ? `Sem Duo Gourmet ${dayMeta.prep}`
+        : 'Nenhuma opção neste filtro';
+    noteLabel.textContent =
+      rouletteMode === 'food' && rouletteDuoOnly
+        ? 'Tente mudar para "Todos" acima, escolher outro dia da semana ou desativar "Só Duo Gourmet".'
+        : 'Tente escolher "Qualquer" categoria ou ajustar os filtros acima.';
     actionsWrap.innerHTML = '';
+    if (countLabel) countLabel.textContent = '';
     return;
   }
 
   stage.classList.add('spinning');
   actionsWrap.innerHTML = '';
   noteLabel.textContent = 'Escolhendo o date perfeito…';
+  if (countLabel) {
+    countLabel.textContent =
+      candidates.length === 1
+        ? '1 opção neste filtro'
+        : `Sorteando entre ${candidates.length} opções`;
+  }
 
   let ticks = 0;
-  const totalTicks = 14;
+  const totalTicks = candidates.length === 1 ? 4 : 14;
   rouletteTimer = setInterval(() => {
     const pick = candidates[Math.floor(Math.random() * candidates.length)];
     catLabel.textContent = rouletteMode === 'food' ? pick.category : pick.type;
@@ -2045,9 +2135,18 @@ function spinRoulette() {
         catLabel.textContent = metaParts.join(' · ');
         nameLabel.textContent = winner.name;
 
-        const duoNote = winner.duoGourmet
-          ? `Duo Gourmet: ${winner.duoGourmetSchedule || 'Disponível'}`
-          : '';
+        const dayMeta = getWeekdayMeta(rouletteDay);
+        let duoNote = '';
+        if (winner.duoGourmet) {
+          if (dayMeta && hasDuoGourmetOnDay(winner, rouletteDay)) {
+            duoNote = `Duo Gourmet ${dayMeta.prep}: ${getDuoHoursForDay(winner, rouletteDay)}`;
+          } else if (dayMeta && !hasDuoGourmetOnDay(winner, rouletteDay)) {
+            duoNote = `Duo Gourmet indisponível ${dayMeta.prep} (${winner.duoGourmetSchedule})`;
+          } else {
+            duoNote = `Duo Gourmet: ${winner.duoGourmetSchedule || 'Disponível'}`;
+          }
+        }
+
         noteLabel.textContent =
           duoNote ||
           (winner.review
