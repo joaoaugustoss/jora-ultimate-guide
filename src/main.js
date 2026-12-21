@@ -118,6 +118,66 @@ function googleMapsUrl(placeName) {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${placeName} Belo Horizonte`)}`;
 }
 
+function normalizeExternalUrl(raw = '') {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  return '';
+}
+
+function formatPrettyUrlLabel(rawUrl) {
+  try {
+    const normalized = normalizeExternalUrl(rawUrl);
+    const u = new URL(normalized);
+    const host = u.hostname.replace(/^www\./i, '');
+    const parts = u.pathname.split('/').filter(Boolean);
+    const tail = parts.length ? parts[parts.length - 1] : '';
+    if (!tail) return host;
+    let decoded = tail;
+    try {
+      decoded = decodeURIComponent(tail);
+    } catch {
+      decoded = tail;
+    }
+    const shortTail = decoded.length > 24 ? `${decoded.slice(0, 24)}…` : decoded;
+    return `${host}/${shortTail}`;
+  } catch {
+    const str = String(rawUrl || '');
+    return str.length > 30 ? `${str.slice(0, 30)}…` : str;
+  }
+}
+
+function renderNotesWithLinksHtml(text = '') {
+  if (!text) return '';
+  const urlRegex = /(https?:\/\/[^\s<>"']+)/gi;
+  let result = '';
+  let lastIndex = 0;
+  let match;
+  while ((match = urlRegex.exec(text)) !== null) {
+    const start = match.index;
+    let url = match[0];
+    let trailing = '';
+    while (/[.,);!?]$/.test(url)) {
+      trailing = url.slice(-1) + trailing;
+      url = url.slice(0, -1);
+    }
+    result += escapeHtml(text.slice(lastIndex, start));
+    const safeHref = normalizeExternalUrl(url);
+    if (safeHref) {
+      result += `<a class="inline-note-link" href="${escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer" data-stop-card-open><span class="material-symbols-rounded" aria-hidden="true">link</span><span>${escapeHtml(formatPrettyUrlLabel(safeHref))}</span></a>`;
+    } else {
+      result += escapeHtml(url);
+    }
+    result += escapeHtml(trailing);
+    lastIndex = start + match[0].length;
+  }
+  result += escapeHtml(text.slice(lastIndex));
+  return result.replace(/\n/g, '<br />');
+}
+
 function categoryIcon(cat) {
   switch (cat) {
     case 'Bar':
@@ -1129,11 +1189,12 @@ function renderGiftCard(gift) {
       : gift.priority === 'Média'
         ? `<span class="m3-badge" title="Prioridade média"><span class="material-symbols-rounded">flag</span>Média</span>`
         : '';
+  const safeLink = normalizeExternalUrl(gift.link);
 
   return `
     <article class="jora-card ${gift.status === 'idea' ? 'is-wishlist' : ''}">
       <div class="card-top-row">
-        <div class="card-title-block">
+        <div class="card-title-block" data-open-gift="${escapeHtml(gift.id)}">
           <div class="card-badges-row">
             <span class="m3-badge badge-tertiary">
               <span class="material-symbols-rounded">person_heart</span>
@@ -1153,7 +1214,12 @@ function renderGiftCard(gift) {
         </div>
       </div>
 
-      ${gift.notes ? `<p class="card-review">${escapeHtml(gift.notes)}</p>` : ''}
+      ${
+        safeLink
+          ? `<div><a class="inline-note-link" href="${escapeHtml(safeLink)}" target="_blank" rel="noopener noreferrer" data-stop-card-open><span class="material-symbols-rounded" aria-hidden="true">open_in_new</span><span>${escapeHtml(formatPrettyUrlLabel(safeLink))}</span></a></div>`
+          : ''
+      }
+      ${gift.notes ? `<div class="gift-card-notes" data-open-gift="${escapeHtml(gift.id)}">${renderNotesWithLinksHtml(gift.notes)}</div>` : ''}
 
       <div class="card-footer">
         <div class="card-footer-left">
@@ -1165,8 +1231,8 @@ function renderGiftCard(gift) {
         </div>
         <div class="card-footer-right">
           ${
-            gift.link
-              ? `<a class="compact-action-btn ghost-action icon-only" href="${escapeHtml(gift.link)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir link da loja" title="Abrir link da loja">
+            safeLink
+              ? `<a class="compact-action-btn ghost-action icon-only" href="${escapeHtml(safeLink)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir link da loja" title="Abrir link da loja">
                   <span class="material-symbols-rounded">open_in_new</span>
                 </a>`
               : ''
@@ -1344,6 +1410,17 @@ function renderGiftsView() {
     el.addEventListener('click', () => {
       const gift = state.data.gifts.find((x) => x.id === el.dataset.editGift);
       if (gift) openGiftEditor(gift);
+    });
+  });
+
+  pageContent.querySelectorAll('[data-stop-card-open]').forEach((el) => {
+    el.addEventListener('click', (e) => e.stopPropagation());
+  });
+
+  pageContent.querySelectorAll('[data-open-gift]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const gift = state.data.gifts.find((x) => x.id === el.dataset.openGift);
+      if (gift) openGiftDetail(gift);
     });
   });
 
@@ -1531,6 +1608,77 @@ function openMovieDetail(movie) {
   document.getElementById('detail-delete-btn').addEventListener('click', () => {
     detailDialog.close();
     askDelete('movies', movie.id, movie.title);
+  });
+
+  if (!detailDialog.open) detailDialog.show();
+}
+
+function openGiftDetail(gift) {
+  const meta = giftStatusMeta(gift.status);
+  const safeLink = normalizeExternalUrl(gift.link);
+
+  detailDialogTitle.textContent = gift.item;
+  detailDialogBody.innerHTML = `
+    <div class="card-badges-row">
+      <span class="m3-badge badge-tertiary">
+        <span class="material-symbols-rounded">person_heart</span>
+        ${escapeHtml(gift.recipient || 'Para Nós')}
+      </span>
+      <span class="m3-badge ${meta.badgeClass}">
+        <span class="material-symbols-rounded">${meta.icon}</span>
+        ${meta.label}
+      </span>
+      ${
+        gift.priority
+          ? `<span class="m3-badge ${gift.priority === 'Alta' ? 'badge-primary' : ''}"><span class="material-symbols-rounded">flag</span>${escapeHtml(gift.priority)}</span>`
+          : ''
+      }
+    </div>
+
+    ${
+      safeLink
+        ? `<div><a class="inline-note-link" href="${escapeHtml(safeLink)}" target="_blank" rel="noopener noreferrer"><span class="material-symbols-rounded" aria-hidden="true">open_in_new</span><span>${escapeHtml(formatPrettyUrlLabel(safeLink))}</span></a></div>`
+        : ''
+    }
+
+    <div class="detail-review-box">${gift.notes ? renderNotesWithLinksHtml(gift.notes) : 'Sem anotações adicionais.'}</div>
+
+    <div class="detail-meta-grid">
+      <div class="detail-meta-item">
+        <span>Ocasião</span>
+        <strong>${escapeHtml(gift.occasion || 'Não informada')}</strong>
+      </div>
+      <div class="detail-meta-item">
+        <span>Valor estimado</span>
+        <strong>${escapeHtml(gift.priceEstimate || 'Não informado')}</strong>
+      </div>
+    </div>
+  `;
+
+  detailDialogActions.innerHTML = `
+    <md-text-button id="detail-delete-btn" type="button" style="--md-text-button-label-text-color: var(--md-sys-color-error);">Excluir</md-text-button>
+    ${
+      safeLink
+        ? `<a href="${escapeHtml(safeLink)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+            <md-outlined-button type="button">
+              <md-icon slot="icon">open_in_new</md-icon>
+              Abrir link
+            </md-outlined-button>
+          </a>`
+        : ''
+    }
+    <md-filled-tonal-button id="detail-edit-btn" type="button">Editar</md-filled-tonal-button>
+    <md-text-button id="detail-close-btn" type="button">Fechar</md-text-button>
+  `;
+
+  document.getElementById('detail-close-btn').addEventListener('click', () => detailDialog.close());
+  document.getElementById('detail-edit-btn').addEventListener('click', () => {
+    detailDialog.close();
+    openGiftEditor(gift);
+  });
+  document.getElementById('detail-delete-btn').addEventListener('click', () => {
+    detailDialog.close();
+    askDelete('gifts', gift.id, gift.item);
   });
 
   if (!detailDialog.open) detailDialog.show();
@@ -1973,9 +2121,9 @@ function openGiftEditor(existing = null) {
     <md-outlined-text-field
       id="field-gift-link"
       label="Link da loja (opcional)"
-      type="url"
+      inputmode="url"
       value="${escapeHtml(item.link)}"
-      placeholder="https://..."
+      placeholder="https://... ou loja.com.br"
     ></md-outlined-text-field>
 
     <md-outlined-text-field
@@ -2005,6 +2153,7 @@ function openGiftEditor(existing = null) {
       return;
     }
 
+    const rawLink = document.getElementById('field-gift-link').value.trim();
     const payload = {
       id: isEdit ? item.id : generateId('gf'),
       item: giftName,
@@ -2013,7 +2162,7 @@ function openGiftEditor(existing = null) {
       status: currentStatus,
       priority: document.getElementById('field-gift-priority').value || 'Média',
       priceEstimate: document.getElementById('field-gift-price').value.trim(),
-      link: document.getElementById('field-gift-link').value.trim(),
+      link: normalizeExternalUrl(rawLink) || rawLink,
       notes: document.getElementById('field-gift-notes').value.trim(),
       addedBy: item.addedBy || 'JoRa',
     };

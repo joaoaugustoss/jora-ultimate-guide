@@ -538,7 +538,7 @@ md-secondary-tab[active] .tab-count-badge {
 
 .cards-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -548,6 +548,9 @@ md-secondary-tab[active] .tab-count-badge {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   padding: 18px;
   border-radius: var(--md-sys-shape-corner-large);
   background-color: var(--md-sys-color-surface-container-lowest);
@@ -865,7 +868,52 @@ md-filter-chip.duo-filter-chip {
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
+  word-break: break-word;
   cursor: pointer;
+}
+
+.gift-card-notes {
+  margin: 0;
+  font-size: 0.89rem;
+  line-height: 1.56;
+  color: var(--md-sys-color-on-surface-variant);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  cursor: pointer;
+}
+
+.inline-note-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 9px 2px 6px;
+  margin: 2px 0;
+  border-radius: 9999px;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+  vertical-align: middle;
+  transition: filter 150ms ease;
+}
+
+.inline-note-link:hover {
+  filter: brightness(0.95);
+}
+
+.inline-note-link .material-symbols-rounded {
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.inline-note-link span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .card-tags {
@@ -1263,6 +1311,8 @@ md-dialog {
   font-size: 0.96rem;
   line-height: 1.62;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .detail-meta-grid {
