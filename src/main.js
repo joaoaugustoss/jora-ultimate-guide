@@ -587,10 +587,10 @@ function renderFoodView() {
     <div class="controls-stack">
       <div class="m3-tabs-shell">
         <md-tabs id="food-subtabs" active-tab-index="${activeTabIdx}">
-          <md-primary-tab data-subtab="all">Todos <span class="tab-count-badge">${allFood.length}</span></md-primary-tab>
-          <md-primary-tab data-subtab="wishlist">Quero Ir <span class="tab-count-badge">${wishlistCount}</span></md-primary-tab>
-          <md-primary-tab data-subtab="visited">Já Fomos <span class="tab-count-badge">${visitedCount}</span></md-primary-tab>
-          <md-primary-tab data-subtab="favorites">Favoritos <span class="tab-count-badge">${favCount}</span></md-primary-tab>
+          <md-primary-tab data-subtab="all"><span class="tab-label-inline">Todos <span class="tab-count-badge">${allFood.length}</span></span></md-primary-tab>
+          <md-primary-tab data-subtab="wishlist"><span class="tab-label-inline">Quero Ir <span class="tab-count-badge">${wishlistCount}</span></span></md-primary-tab>
+          <md-primary-tab data-subtab="visited"><span class="tab-label-inline">Já Fomos <span class="tab-count-badge">${visitedCount}</span></span></md-primary-tab>
+          <md-primary-tab data-subtab="favorites"><span class="tab-label-inline">Favoritos <span class="tab-count-badge">${favCount}</span></span></md-primary-tab>
         </md-tabs>
       </div>
 
@@ -934,10 +934,10 @@ function renderMoviesView() {
     <div class="controls-stack">
       <div class="m3-tabs-shell">
         <md-tabs id="movies-subtabs" active-tab-index="${activeTabIdx}">
-          <md-primary-tab>Todos <span class="tab-count-badge">${allMovies.length}</span></md-primary-tab>
-          <md-primary-tab>Para Assistir <span class="tab-count-badge">${watchCount}</span></md-primary-tab>
-          <md-primary-tab>Já Assistimos <span class="tab-count-badge">${watchedCount}</span></md-primary-tab>
-          <md-primary-tab>Favoritos <span class="tab-count-badge">${favCount}</span></md-primary-tab>
+          <md-primary-tab><span class="tab-label-inline">Todos <span class="tab-count-badge">${allMovies.length}</span></span></md-primary-tab>
+          <md-primary-tab><span class="tab-label-inline">Para Assistir <span class="tab-count-badge">${watchCount}</span></span></md-primary-tab>
+          <md-primary-tab><span class="tab-label-inline">Já Assistimos <span class="tab-count-badge">${watchedCount}</span></span></md-primary-tab>
+          <md-primary-tab><span class="tab-label-inline">Favoritos <span class="tab-count-badge">${favCount}</span></span></md-primary-tab>
         </md-tabs>
       </div>
 
@@ -1125,9 +1125,9 @@ function renderGiftCard(gift) {
   const meta = giftStatusMeta(gift.status);
   const prioBadge =
     gift.priority === 'Alta'
-      ? `<span class="m3-badge badge-primary">Prioridade alta</span>`
+      ? `<span class="m3-badge badge-primary" title="Prioridade alta"><span class="material-symbols-rounded">flag</span>Alta</span>`
       : gift.priority === 'Média'
-        ? `<span class="m3-badge">Prioridade média</span>`
+        ? `<span class="m3-badge" title="Prioridade média"><span class="material-symbols-rounded">flag</span>Média</span>`
         : '';
 
   return `
@@ -1166,16 +1166,15 @@ function renderGiftCard(gift) {
         <div class="card-footer-right">
           ${
             gift.link
-              ? `<a class="compact-action-btn ghost-action" href="${escapeHtml(gift.link)}" target="_blank" rel="noopener noreferrer">
+              ? `<a class="compact-action-btn ghost-action icon-only" href="${escapeHtml(gift.link)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir link da loja" title="Abrir link da loja">
                   <span class="material-symbols-rounded">open_in_new</span>
-                  Link
                 </a>`
               : ''
           }
-          <button type="button" class="compact-action-btn ghost-action" data-edit-gift="${escapeHtml(gift.id)}" aria-label="Editar">
+          <button type="button" class="compact-action-btn ghost-action icon-only" data-edit-gift="${escapeHtml(gift.id)}" aria-label="Editar" title="Editar">
             <span class="material-symbols-rounded">edit</span>
           </button>
-          <button type="button" class="compact-action-btn ghost-action" data-delete-gift="${escapeHtml(gift.id)}" aria-label="Excluir">
+          <button type="button" class="compact-action-btn ghost-action icon-only" data-delete-gift="${escapeHtml(gift.id)}" aria-label="Excluir" title="Excluir">
             <span class="material-symbols-rounded">delete</span>
           </button>
         </div>
@@ -1229,7 +1228,7 @@ function renderGiftsView() {
         <p class="section-meta">
           ${
             allGifts.length
-              ? `<strong>${allGifts.length}</strong> ideias salvas para surpreender nas datas especiais.`
+              ? `<strong>${allGifts.length}</strong> ${allGifts.length === 1 ? 'ideia salva' : 'ideias salvas'} para surpreender nas datas especiais.`
               : 'Organize presentes Para Ela, Para Ele e Para Nós com links, ocasiões e Modo Surpresa.'
           }
         </p>
@@ -1250,10 +1249,10 @@ function renderGiftsView() {
 
       <div class="m3-tabs-shell">
         <md-tabs id="gifts-subtabs" active-tab-index="${activeTabIdx}">
-          <md-primary-tab>Todos <span class="tab-count-badge">${allGifts.length}</span></md-primary-tab>
-          <md-primary-tab>Para Ela <span class="tab-count-badge">${herCount}</span></md-primary-tab>
-          <md-primary-tab>Para Ele <span class="tab-count-badge">${himCount}</span></md-primary-tab>
-          <md-primary-tab>Para Nós <span class="tab-count-badge">${usCount}</span></md-primary-tab>
+          <md-primary-tab><span class="tab-label-inline">Todos <span class="tab-count-badge">${allGifts.length}</span></span></md-primary-tab>
+          <md-primary-tab><span class="tab-label-inline">Para Ela <span class="tab-count-badge">${herCount}</span></span></md-primary-tab>
+          <md-primary-tab><span class="tab-label-inline">Para Ele <span class="tab-count-badge">${himCount}</span></span></md-primary-tab>
+          <md-primary-tab><span class="tab-label-inline">Para Nós <span class="tab-count-badge">${usCount}</span></span></md-primary-tab>
         </md-tabs>
       </div>
 
@@ -1263,7 +1262,7 @@ function renderGiftsView() {
           <input
             type="search"
             id="gifts-search-input"
-            placeholder="Buscar presente, ocasião ou anotação…"
+            placeholder="Buscar presente ou ocasião…"
             value="${escapeHtml(f.search)}"
           />
           <button type="button" class="search-clear-btn" id="gifts-search-clear" ${f.search ? '' : 'hidden'} aria-label="Limpar busca">
@@ -1928,7 +1927,7 @@ function openGiftEditor(existing = null) {
   editorForm.innerHTML = `
     <md-outlined-text-field
       id="field-gift-item"
-      label="Presente / Ideia *"
+      label="Presente / Ideia"
       value="${escapeHtml(item.item)}"
       required
     ></md-outlined-text-field>

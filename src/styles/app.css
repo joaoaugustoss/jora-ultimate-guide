@@ -299,25 +299,40 @@ a {
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
   margin-inline: -4px;
   padding-inline: 4px;
+  overflow: hidden;
 }
 
 .m3-tabs-shell md-tabs {
   width: 100%;
 }
 
+.m3-tabs-shell md-primary-tab {
+  padding-inline: 8px;
+  --md-primary-tab-label-text-size: 0.8rem;
+}
+
+.tab-label-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  line-height: 1;
+}
+
 .tab-count-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  margin-left: 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
   border-radius: 9999px;
   background: var(--md-sys-color-surface-container-highest);
   color: var(--md-sys-color-on-surface-variant);
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 700;
+  line-height: 1;
 }
 
 md-primary-tab[active] .tab-count-badge,
@@ -336,6 +351,7 @@ md-secondary-tab[active] .tab-count-badge {
 
 .m3-search-bar {
   flex: 1 1 240px;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -366,7 +382,8 @@ md-secondary-tab[active] .tab-count-badge {
   outline: 0;
   background: transparent;
   color: var(--md-sys-color-on-surface);
-  font-size: 0.96rem;
+  font-size: 0.94rem;
+  text-overflow: ellipsis;
 }
 
 .m3-search-bar input::placeholder {
@@ -442,8 +459,8 @@ md-secondary-tab[active] .tab-count-badge {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 12px 18px;
+  gap: 12px;
+  padding: 12px 14px;
   border-radius: var(--md-sys-shape-corner-large);
   background: var(--md-sys-color-tertiary-container);
   color: var(--md-sys-color-on-tertiary-container);
@@ -451,20 +468,39 @@ md-secondary-tab[active] .tab-count-badge {
 
 .surprise-toggle-info {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.surprise-toggle-info > .material-symbols-rounded {
+  font-size: 22px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  opacity: 1;
+}
+
+.surprise-toggle-info > div {
   min-width: 0;
 }
 
 .surprise-toggle-info strong {
   display: block;
   font-size: 0.9rem;
+  line-height: 1.25;
 }
 
-.surprise-toggle-info span {
+.surprise-toggle-info > div span {
   display: block;
   font-size: 0.8rem;
+  line-height: 1.38;
   opacity: 0.88;
+  margin-top: 2px;
+}
+
+.surprise-toggle-bar md-switch {
+  flex-shrink: 0;
 }
 
 /* ==========================================================================
@@ -828,6 +864,7 @@ md-filter-chip.duo-filter-chip {
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
@@ -861,22 +898,28 @@ md-filter-chip.duo-filter-chip {
 .card-footer-right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex-wrap: wrap;
+}
+
+.card-footer-right {
+  margin-left: auto;
 }
 
 .compact-action-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   height: 36px;
-  padding: 0 14px;
+  padding: 0 12px;
   border-radius: 9999px;
   border: 0;
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
-  font-size: 0.8rem;
+  font-size: 0.79rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   position: relative;
   overflow: hidden;
@@ -903,7 +946,12 @@ md-filter-chip.duo-filter-chip {
 .compact-action-btn.ghost-action {
   background: transparent;
   color: var(--md-sys-color-on-surface-variant);
-  padding: 0 10px;
+  padding: 0 9px;
+}
+
+.compact-action-btn.ghost-action.icon-only {
+  width: 36px;
+  padding: 0;
 }
 
 .compact-action-btn.ghost-action:hover {
@@ -942,7 +990,7 @@ md-filter-chip.duo-filter-chip {
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 48px 24px;
+  padding: 32px 20px;
   border-radius: var(--md-sys-shape-corner-extra-large);
   background: var(--md-sys-color-surface-container-low);
   border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent);
@@ -1428,7 +1476,7 @@ md-dialog {
 .m3-snackbar {
   position: fixed;
   left: 50%;
-  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(158px + env(safe-area-inset-bottom, 0px));
   transform: translate(-50%, 16px);
   z-index: 90;
   min-width: min(320px, calc(100vw - 32px));
@@ -1459,6 +1507,27 @@ md-dialog {
    Responsive Breakpoints (Tablet & Desktop Navigation Rail)
    ========================================================================== */
 
+@media (max-width: 390px) {
+  .m3-tabs-shell md-primary-tab {
+    padding-inline: 5px;
+    --md-primary-tab-label-text-size: 0.74rem;
+  }
+
+  .tab-label-inline {
+    gap: 4px;
+  }
+
+  .compact-action-btn {
+    padding: 0 10px;
+    font-size: 0.76rem;
+    gap: 5px;
+  }
+
+  .compact-action-btn.ghost-action.icon-only {
+    width: 32px;
+  }
+}
+
 @media (min-width: 560px) {
   .brand-title {
     font-size: 1.2rem;
@@ -1470,6 +1539,27 @@ md-dialog {
 
   .sync-pill-label {
     display: inline;
+  }
+
+  .m3-tabs-shell md-primary-tab {
+    padding-inline: 16px;
+    --md-primary-tab-label-text-size: 0.875rem;
+  }
+
+  .tab-count-badge {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    font-size: 0.72rem;
+  }
+
+  .surprise-toggle-bar {
+    padding: 12px 18px;
+    gap: 14px;
+  }
+
+  .empty-state {
+    padding: 48px 24px;
   }
 
   .form-row-2 {
